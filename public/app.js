@@ -18,3 +18,9 @@ async function logout() {
   await api('/api/logout', 'POST');
   location.href = '/';
 }
+
+function ruDate(iso) {
+  if (!iso) return '';
+  const [y, m, d] = iso.slice(0, 10).split('-');
+  return `${d}.${m}.${y}`;
+}

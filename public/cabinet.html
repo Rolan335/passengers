@@ -6,6 +6,21 @@
   <title>Личный кабинет — Пассажирам.РФ</title>
   <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
   <link href="style.css" rel="stylesheet">
+  <style>
+    .slider { position: relative; max-width: 390px; margin: 0 auto 20px; overflow: hidden; border-radius: 8px; }
+    .slides { display: flex; transition: transform .5s ease; }
+    .slides img { width: 100%; height: 200px; object-fit: cover; flex: 0 0 100%; }
+    .slider button.nav {
+      position: absolute; top: 50%; transform: translateY(-50%);
+      border: none; background: rgba(13,71,161,.7); color: #fff;
+      width: 36px; height: 36px; border-radius: 50%; cursor: pointer; font-size: 18px;
+    }
+    .slider button.prev { left: 8px; }
+    .slider button.next { right: 8px; }
+    .slider .dots { position: absolute; bottom: 8px; left: 0; right: 0; text-align: center; }
+    .slider .dots span { display: inline-block; width: 8px; height: 8px; margin: 0 3px; border-radius: 50%; background: rgba(255,255,255,.6); }
+    .slider .dots span.active { background: #fff; }
+  </style>
 </head>
 <body>
   <nav class="navbar navbar-expand bg-white shadow-sm px-3">
@@ -18,22 +33,39 @@
   </nav>
 
   <div class="page-wrap">
+    <div class="slider">
+      <div class="slides" id="slides">
+        <img src="img/1.jpg" alt="1">
+        <img src="img/2.jpg" alt="2">
+        <img src="img/3.jpg" alt="3">
+        <img src="img/4.jpg" alt="4">
+      </div>
+      <button class="nav prev" onclick="moveSlide(-1)">‹</button>
+      <button class="nav next" onclick="moveSlide(1)">›</button>
+      <div class="dots" id="dots"></div>
+    </div>
+
     <h4 class="mb-3">История заявок</h4>
     <table class="table table-bordered bg-white">
       <thead class="table-light">
-        <tr><th>№</th><th>Транспорт</th><th>Дата начала</th><th>Оплата</th><th>Статус</th><th>Создана</th></tr>
+        <tr><th>№</th><th>Транспорт</th><th>Дата начала</th><th>Оплата</th><th>Статус</th></tr>
       </thead>
       <tbody id="apps"></tbody>
     </table>
 
-    <h4 class="mt-4 mb-3">Оставить отзыв об услугах</h4>
-    <div id="msg" class="alert d-none"></div>
-    <div class="card mb-3">
-      <div class="card-body">
-        <textarea id="reviewText" class="form-control mb-2" rows="3" placeholder="Ваш отзыв..."></textarea>
-        <button id="btnReview" class="btn btn-success btn-sm">Отправить отзыв</button>
+    <div id="reviewBlock" class="d-none">
+      <h4 class="mt-4 mb-3">Оставить отзыв об услугах</h4>
+      <div id="msg" class="alert d-none"></div>
+      <div class="card mb-3">
+        <div class="card-body">
+          <textarea id="reviewText" class="form-control mb-2" rows="3" placeholder="Ваш отзыв..."></textarea>
+          <button id="btnReview" class="btn btn-success btn-sm">Отправить отзыв</button>
+        </div>
       </div>
     </div>
+    <p id="reviewLocked" class="text-muted small d-none">
+      Оставить отзыв можно после того, как администратор изменит статус вашей заявки.
+    </p>
 
     <h5 class="mb-3">Мои отзывы</h5>
     <ul id="reviews" class="list-group"></ul>
@@ -41,6 +73,25 @@
 
   <script src="app.js"></script>
   <script>
+    let slideIndex = 0;
+    const totalSlides = 4;
+    const slidesEl = document.getElementById('slides');
+    const dotsEl = document.getElementById('dots');
+    for (let i = 0; i < totalSlides; i++) {
+      const s = document.createElement('span');
+      dotsEl.appendChild(s);
+    }
+    function renderSlider() {
+      slidesEl.style.transform = `translateX(-${slideIndex * 100}%)`;
+      [...dotsEl.children].forEach((d, i) => d.classList.toggle('active', i === slideIndex));
+    }
+    function moveSlide(step) {
+      slideIndex = (slideIndex + step + totalSlides) % totalSlides;
+      renderSlider();
+    }
+    renderSlider();
+    setInterval(() => moveSlide(1), 3000);
+
     async function load() {
       const me = await api('/api/me');
       if (!me.userId) return (location.href = '/');
@@ -49,14 +100,19 @@
       const apps = await api('/api/applications');
       document.getElementById('apps').innerHTML = apps.length
         ? apps.map(a => `<tr>
-            <td>${a.id}</td><td>${a.transport_type}</td><td>${a.start_date}</td>
-            <td>${a.payment_method}</td><td><b>${a.status}</b></td><td>${a.created_at}</td>
+            <td>${a.id}</td><td>${a.transport_type}</td><td>${ruDate(a.start_date)}</td>
+            <td>${a.payment_method}</td><td><b>${a.status}</b></td>
           </tr>`).join('')
-        : '<tr><td colspan="6" class="text-center text-muted">Заявок пока нет</td></tr>';
+        : '<tr><td colspan="5" class="text-center text-muted">Заявок пока нет</td></tr>';
+
+      // Отзыв разрешён только если есть заявка со статусом не "Новая"
+      const canReview = apps.some(a => a.status !== 'Новая');
+      document.getElementById('reviewBlock').classList.toggle('d-none', !canReview);
+      document.getElementById('reviewLocked').classList.toggle('d-none', canReview || apps.length === 0);
 
       const reviews = await api('/api/reviews');
       document.getElementById('reviews').innerHTML = reviews.length
-        ? reviews.map(r => `<li class="list-group-item">${r.text}<br><small class="text-muted">${r.created_at}</small></li>`).join('')
+        ? reviews.map(r => `<li class="list-group-item">${r.text}<br><small class="text-muted">${ruDate(r.created_at)}</small></li>`).join('')
         : '<li class="list-group-item text-muted">Отзывов пока нет</li>';
     }
 
