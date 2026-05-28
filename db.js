@@ -58,7 +58,7 @@ class AppDatabase {
       VALUES (?, ?, ?, ?, ?, ?)
     `);
     const info = stmt.run(u.login, u.password, u.full_name, u.birth_date, u.phone, u.email);
-    return info.lastInsertRowid;
+    return Number(info.lastInsertRowid);
   }
 
   createApplication(a) {
@@ -67,7 +67,7 @@ class AppDatabase {
       VALUES (?, ?, ?, ?)
     `);
     const info = stmt.run(a.user_id, a.transport_type, a.start_date, a.payment_method);
-    return info.lastInsertRowid;
+    return Number(info.lastInsertRowid);
   }
 
   getApplicationsByUser(userId) {
@@ -97,7 +97,7 @@ class AppDatabase {
     const info = this.db
       .prepare('INSERT INTO reviews (user_id, text) VALUES (?, ?)')
       .run(r.user_id, r.text);
-    return info.lastInsertRowid;
+    return Number(info.lastInsertRowid);
   }
 
   getReviewsByUser(userId) {

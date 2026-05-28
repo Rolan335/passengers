@@ -25,6 +25,7 @@ app.use(session({
 
 function requireUser(req, res, next) {
     if (!req.session.userId) return res.status(401).json({error: 'Требуется вход'});
+    next();
 }
 
 function requireAdmin(req, res, next) {
