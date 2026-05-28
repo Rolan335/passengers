@@ -115,8 +115,15 @@ app.get('/api/applications', requireUser, (req, res) => {
 app.post('/api/reviews', requireUser, (req, res) => {
   const { text } = req.body;
   if (!text || !text.trim()) return res.status(400).json({ error: 'Введите текст отзыва' });
+
+  const apps = db.getApplicationsByUser(req.session.userId);
+  const allowed = apps.some(a => a.status !== 'Новая');
+  if (!allowed) {
+    return res.status(403).json({ error: 'Отзыв можно оставить после того, как администратор изменит статус вашей заявки' });
+  }
+
   const id = db.createReview({ user_id: req.session.userId, text: text.trim() });
-  res.json({ ok: true, id });
+  res.json({ ok: true, id: Number(id) });
 });
 
 app.get('/api/reviews', requireUser, (req, res) => {
